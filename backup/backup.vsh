@@ -2,6 +2,7 @@ import toml
 import net.http
 import x.json2
 import time
+import retry
 
 // --- Helpers ---
 
@@ -276,8 +277,10 @@ fn sync_providers(config Config) int {
 		}
 
 		// Pull existing repos
-		pull_code, _ := run_cmd([config.klonol_bin, '-p', entry.name, '-a', 'pull', '--use-https',
-			'-v'])
+		pull_args := [config.klonol_bin, '-p', entry.name, '-a', 'pull', '--use-https', '-v']
+		pull_code, _ := retry.run(fn [pull_args] () (int, string) {
+			return run_cmd(pull_args)
+		}, 3, 60, log_msg)
 		if pull_code != 0 {
 			log_msg('WARNING: pull failed for ${entry.name}')
 			failures++
